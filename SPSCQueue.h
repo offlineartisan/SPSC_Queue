@@ -61,8 +61,11 @@ public:
     }
 
     T* front() {
-        if (read_idx == ((std::atomic<uint32_t>*)&write_idx)->load(std::memory_order_acquire)) {
-          return nullptr;
+        if (read_idx == write_idx_cach) {
+          write_idx_cach = ((std::atomic<uint32_t>*)&write_idx)->load(std::memory_order_acquire);
+          if (__builtin_expect(read_idx == write_idx_cach, 0)) {
+            return nullptr;
+          }
         }
         return &data[read_idx % CNT];
     }
@@ -87,5 +90,6 @@ public:
     uint32_t read_idx_cach = 0; // used only by writing thread
 
     alignas(128) uint32_t read_idx = 0;
+    uint32_t write_idx_cach = 0; // used only by reading thread
 };
 
